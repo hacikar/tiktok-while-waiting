@@ -125,6 +125,38 @@ test('if the watcher cannot start, the popup is closed directly, and only the po
   expect(ran[1]).toContain('CloseMainWindow')
 })
 
+test('a multiple-choice question to the person starts the watcher too', async ($, on) => {
+  const { ran } = stubProcesses(on, '4242')
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call({
+    tool: 'AskUserQuestion',
+    questions: [
+      {
+        question: 'Welche Farbe?',
+        header: 'Farbe',
+        multiSelect: false,
+        options: [
+          { label: 'Rot', description: 'Rot' },
+          { label: 'Blau', description: 'Blau' },
+        ],
+      },
+    ],
+  })
+
+  expect(ran).toHaveLength(1)
+  expect(ran[0]).toContain('close-after-video.mjs')
+})
+
+test('any other tool call leaves the popup alone', async ($, on) => {
+  const { ran } = stubProcesses(on, '4242')
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+
+  expect(ran).toHaveLength(0)
+})
+
 test("a subagent's finished run leaves the popup open", async ($, on) => {
   const { ran, clock } = stubProcesses(on, '4242')
 

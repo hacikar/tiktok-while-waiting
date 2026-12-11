@@ -80,6 +80,22 @@ async function stopWatcher($: EngineInterface): Promise<void> {
   await $.process.run(stopWatcherArgv(pid)).catch(() => undefined)
 }
 
+// Starts a fresh watcher: the popup closes once the person swipes to the next
+// video or the current one ends. Closes the popup directly if it cannot start.
+async function startWatcher($: EngineInterface): Promise<void> {
+  await stopWatcher($).catch(() => undefined)
+  const env = await $.process.hookEnv().catch(() => null)
+  const root = env?.CLAUDE_PLUGIN_ROOT
+  const started = root ? await $.process.run(startWatcherArgv(root)).catch(() => null) : null
+  const pid = started && started.exitCode === 0 ? Number.parseInt(started.stdout.trim(), 10) : Number.NaN
+
+  if (Number.isNaN(pid)) {
+    await $.process.run(CLOSE_ARGV).catch(() => undefined)
+  } else {
+    await update($, watcherPid, () => pid).catch(() => undefined)
+  }
+}
+
 export const register: Register = on => {
   // Every prompt the person sends brings the question back. A new prompt
   // also means Claude works again, so a pending close is called off.
@@ -100,20 +116,25 @@ export const register: Register = on => {
       return result
     }
 
-    await stopWatcher($).catch(() => undefined)
-    const env = await $.process.hookEnv().catch(() => null)
-    const root = env?.CLAUDE_PLUGIN_ROOT
-    const started = root ? await $.process.run(startWatcherArgv(root)).catch(() => null) : null
-    const pid = started && started.exitCode === 0 ? Number.parseInt(started.stdout.trim(), 10) : Number.NaN
-
-    if (Number.isNaN(pid)) {
-      // The watcher could not start: close the popup the direct way.
-      await $.process.run(CLOSE_ARGV).catch(() => undefined)
-    } else {
-      await update($, watcherPid, () => pid).catch(() => undefined)
-    }
+    await startWatcher($).catch(() => undefined)
 
     return result
+  })
+
+  // Claude asks for permission mid-turn: the person has to answer, so TikTok
+  // closes after the current video, as at the end of a turn. The hook only
+  // watches; it never answers the permission request itself.
+  on('classic.PermissionRequest', async ($, e, next) => {
+    await startWatcher($).catch(() => undefined)
+
+    return next(e)
+  })
+
+  // The same when Claude puts a multiple-choice question to the person.
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    await startWatcher($).catch(() => undefined)
+
+    return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

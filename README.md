@@ -4,7 +4,7 @@ Watch TikTok while Claude works. A Claude Code mod for the Claude desktop app on
 
 After every prompt you send, a row above the prompt asks **"TikTok öffnen?"** (open TikTok?). Click **Ja, öffnen** and TikTok opens as a 700 × 800 popup window in the middle of your screen: Microsoft Edge in app mode, with no address bar and no tabs. Click **Nein** to hide the question until your next prompt.
 
-When Claude finishes its answer, the popup does not vanish mid-video. It closes once you swipe to the next video or the current one ends, and after 5 minutes at most. If you send a new prompt before that, the popup stays open, because Claude is working again.
+When Claude finishes its answer, the popup does not vanish mid-video. It closes once you swipe to the next video or the current one ends, and after 5 minutes at most. The same happens when Claude stops to ask you something mid-answer: a permission request or a multiple-choice question. If you send a new prompt before the popup closes, it stays open, because Claude is working again.
 
 ## Install
 

@@ -1,6 +1,6 @@
 {
   "name": "tiktok-while-waiting",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Watch TikTok while Claude works: a centered popup that closes after your video once Claude is done.",
   "keywords": ["tiktok", "popup", "break", "waiting", "while-claude-works"],
   "author": { "name": "hacikar" },

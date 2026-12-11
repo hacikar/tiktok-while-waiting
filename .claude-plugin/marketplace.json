@@ -1,0 +1,5 @@
+{
+  "name": "tiktok-while-waiting",
+  "owner": { "name": "hacikar" },
+  "plugins": [{ "name": "tiktok-while-waiting", "source": "./" }]
+}

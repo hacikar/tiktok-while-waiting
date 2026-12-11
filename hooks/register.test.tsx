@@ -148,6 +148,27 @@ test('a multiple-choice question to the person starts the watcher too', async ($
   expect(ran[0]).toContain('close-after-video.mjs')
 })
 
+test('a plan to approve starts the watcher too', async ($, on) => {
+  const { ran } = stubProcesses(on, '4242')
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call({ tool: 'ExitPlanMode' } as Parameters<typeof $.tool.call>[0])
+
+  expect(ran).toHaveLength(1)
+  expect(ran[0]).toContain('close-after-video.mjs')
+})
+
+test('a "new session or here?" offer starts the watcher, a direct start does not', async ($, on) => {
+  const { ran } = stubProcesses(on, '4242')
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call({ tool: 'mcp__ccd_session__start_session', initiation: 'user_asked', title: 'x' })
+  expect(ran).toHaveLength(0)
+
+  await $.tool.call({ tool: 'mcp__ccd_session__start_session', initiation: 'offer', title: 'x' })
+  expect(ran).toHaveLength(1)
+})
+
 test('any other tool call leaves the popup alone', async ($, on) => {
   const { ran } = stubProcesses(on, '4242')
   on('tool.call', () => ({ result: {} }))

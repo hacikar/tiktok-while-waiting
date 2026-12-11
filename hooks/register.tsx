@@ -80,6 +80,27 @@ async function stopWatcher($: EngineInterface): Promise<void> {
   await $.process.run(stopWatcherArgv(pid)).catch(() => undefined)
 }
 
+// Tools whose call waits until the person picks or approves something.
+const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
+  'AskUserQuestion',
+  'ExitPlanMode',
+  'mcp__ccd_directory__request_directory',
+  'mcp__ccd_directory__change_directory',
+  'mcp__ccd_directory__propose_branch',
+])
+
+// Whether this tool call waits for the person. A start_session call waits
+// only as an "offer" (New session / Do it here); other kinds start at once.
+export function waitsForPerson(tool: string, args: object): boolean {
+  if (WAITS_FOR_PERSON.has(tool)) {
+    return true
+  }
+  if (tool === 'mcp__ccd_session__start_session') {
+    return 'initiation' in args && args.initiation === 'offer'
+  }
+  return false
+}
+
 // Starts a fresh watcher: the popup closes once the person swipes to the next
 // video or the current one ends. Closes the popup directly if it cannot start.
 async function startWatcher($: EngineInterface): Promise<void> {
@@ -130,9 +151,13 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // The same when Claude puts a multiple-choice question to the person.
-  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
-    await startWatcher($).catch(() => undefined)
+  // The same whenever Claude calls a tool that waits for the person to pick
+  // something: a multiple-choice question, a plan to approve, a folder, a
+  // branch name, or a "new session or here?" offer.
+  on('tool.call', async ($, e, next) => {
+    if (waitsForPerson(e.tool, e)) {
+      await startWatcher($).catch(() => undefined)
+    }
 
     return next(e)
   })

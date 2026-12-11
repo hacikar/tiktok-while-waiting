@@ -76,7 +76,8 @@ const RUN_OK = {
 type TestFn = Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>
 type On = Parameters<TestFn>[1]
 
-function stubProcesses(on: On, watcherStdout: string) {
+// `popupCount` is how many popup processes the open-check reports.
+function stubProcesses(on: On, watcherStdout: string, popupCount = '0') {
   const ran: string[] = []
   const clock = mock.clock(on)
   on('turn.complete', (_, e) => ({ text: e.answer }))
@@ -85,7 +86,11 @@ function stubProcesses(on: On, watcherStdout: string) {
   on('process.run', (_, e) => {
     const script = e.argv.at(-1) ?? ''
     ran.push(script)
-    const stdout = script.includes('Start-Process node') ? watcherStdout : ''
+    const stdout = script.includes('Start-Process node')
+      ? watcherStdout
+      : script.endsWith('.Count')
+        ? popupCount
+        : ''
 
     return { value: { ...RUN_OK.value, stdout } }
   })
@@ -146,8 +151,44 @@ test('a multiple-choice question to the person starts the watcher too', async ($
 
   expect(ran[0]).toContain('close-after-video.mjs')
   // Once answered, Claude works on: the watcher is called off.
-  expect(ran).toHaveLength(2)
   expect(ran[1]).toContain('ProcessId=4242')
+})
+
+const QUESTION = {
+  tool: 'AskUserQuestion' as const,
+  questions: [
+    {
+      question: 'Welche Farbe?',
+      header: 'Farbe',
+      multiSelect: false,
+      options: [
+        { label: 'Rot', description: 'Rot' },
+        { label: 'Blau', description: 'Blau' },
+      ],
+    },
+  ],
+}
+
+test('after an answer, the TikTok question comes back while TikTok is closed', async ($, on) => {
+  stubProcesses(on, '4242', '0')
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call(QUESTION)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: 'ja' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('after an answer, no TikTok question while TikTok is open', async ($, on) => {
+  stubProcesses(on, '4242', '8')
+  on('tool.call', () => ({ result: {} }))
+
+  await $.tool.call(QUESTION)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  await ui.unmount()
 })
 
 test('a plan to approve starts the watcher too', async ($, on) => {

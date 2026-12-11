@@ -80,6 +80,21 @@ async function stopWatcher($: EngineInterface): Promise<void> {
   await $.process.run(stopWatcherArgv(pid)).catch(() => undefined)
 }
 
+// Prints how many Edge processes of the popup's own profile run.
+export const COUNT_POPUP_ARGV = [
+  'powershell',
+  '-NoProfile',
+  '-NonInteractive',
+  '-Command',
+  '@(Get-CimInstance Win32_Process -Filter "Name=\'msedge.exe\'" | Where-Object { $_.CommandLine -match "TikTokPopup" }).Count',
+] as const
+
+// Whether the TikTok popup is open. On a failed check, assume it is not.
+async function isPopupOpen($: EngineInterface): Promise<boolean> {
+  const counted = await $.process.run(COUNT_POPUP_ARGV).catch(() => null)
+  return counted !== null && counted.exitCode === 0 && Number.parseInt(counted.stdout.trim(), 10) > 0
+}
+
 // Tools whose call waits until the person picks or approves something.
 const WAITS_FOR_PERSON: ReadonlySet<string> = new Set([
   'AskUserQuestion',
@@ -164,6 +179,11 @@ export const register: Register = on => {
     // The person has answered and Claude works on: a popup still open stays
     // open until the turn ends, so the watcher is called off.
     await stopWatcher($).catch(() => undefined)
+    // Claude works again, like after a prompt: offer TikTok again, unless the
+    // popup is open already.
+    if (!(await isPopupOpen($))) {
+      await update($, isAsking, () => true).catch(() => undefined)
+    }
 
     return result
   })

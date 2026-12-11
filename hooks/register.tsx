@@ -155,11 +155,17 @@ export const register: Register = on => {
   // something: a multiple-choice question, a plan to approve, a folder, a
   // branch name, or a "new session or here?" offer.
   on('tool.call', async ($, e, next) => {
-    if (waitsForPerson(e.tool, e)) {
-      await startWatcher($).catch(() => undefined)
+    if (!waitsForPerson(e.tool, e)) {
+      return next(e)
     }
 
-    return next(e)
+    await startWatcher($).catch(() => undefined)
+    const result = await next(e)
+    // The person has answered and Claude works on: a popup still open stays
+    // open until the turn ends, so the watcher is called off.
+    await stopWatcher($).catch(() => undefined)
+
+    return result
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

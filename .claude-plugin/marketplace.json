@@ -1,5 +1,6 @@
 {
   "name": "tiktok-while-waiting",
   "owner": { "name": "hacikar" },
+  "description": "Watch TikTok while Claude works: a centered popup that closes after your video once Claude is done.",
   "plugins": [{ "name": "tiktok-while-waiting", "source": "./" }]
 }
